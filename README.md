@@ -6,7 +6,7 @@ Audio and translations stay on your phone. Once the page is open, it processes m
 
 ## Open in Safari on iPhone
 
-1. Open the translator’s HTTPS page in Safari.
+1. Open the translator’s HTTPS page in Safari. https://dolfintech.github.io/quack-translator/
 2. Tap **Share**, choose **Add to Home Screen**, then tap **Add**.
 3. Open Quack Translator. Tap **Start listening** and allow microphone access, or tap **Choose audio** to open a recording. The audio picker may offer recording on iOS.
 
