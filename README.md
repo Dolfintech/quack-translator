@@ -1,6 +1,12 @@
 # Quack Translator
 
-Quack Translator is an experimental web page that listens for the MicroDuck ducks’ tone words and shows each recognized word in toki pona and English. It recognizes eight words. Unmatched detected notes show as unknown.
+Quack Translator is an experimental web page that turns Ducki Pona, the MicroDuck ducks’ tone language, into English. It knows the 120 words of the duck language table.
+
+- **Listen** for the ducks’ tone words, or open a recording. It hears the 107 words that have note patterns; 8 of these patterns have been taught to the ducks so far.
+- **Read a duck’s line**: type or paste written words (`mi wile e telo.`) or note codes with `|` between words (`0s 1s | 0l 3s 0l 3s`).
+- Each line gets a word-by-word **English caption**, with every word’s meaning below it. It is not a full translation.
+
+Each word says whether the ducks were taught it (40 words so far). Unmatched notes or words show as unknown; the page never guesses.
 
 Audio and translations stay on your phone. Once the page is open, it processes microphone input and audio files locally and keeps translations in memory until you clear them or close the page.
 
@@ -14,7 +20,7 @@ Microphone access, the audio picker and Home Screen launch remain untested on an
 
 ## Simulated recording tests
 
-All tests used simulated recordings. The table pools the two duck voices. Each result gives correct, unknown and wrong counts in that order.
+All tests used simulated recordings of the eight taught sound words, with the full 120-word table loaded. The table pools the two duck voices. Each result gives correct, unknown and wrong counts in that order. The one wrong take at 3 dB is a *wile* heard as *sin*.
 
 | Input | Takes | Web translator | Python reference |
 | --- | ---: | ---: | ---: |
@@ -22,4 +28,4 @@ All tests used simulated recordings. The table pools the two duck voices. Each r
 | Clean paired replay | 48 | 48 / 0 / 0 | 48 / 0 / 0 |
 | Simulated room noise, 25 dB SNR | 240 | 240 / 0 / 0 | 240 / 0 / 0 |
 | Simulated room noise, 12 dB SNR | 240 | 240 / 0 / 0 | 240 / 0 / 0 |
-| Simulated room noise, 3 dB SNR | 240 | 221 / 19 / 0 | 1 / 232 / 7 |
+| Simulated room noise, 3 dB SNR | 240 | 221 / 18 / 1 | 1 / 232 / 7 |
