@@ -756,7 +756,7 @@ for (const entry of playable) {
   const item = document.createElement("li");
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = `Play ${entry.word}`;
+  button.textContent = entry.word;
   button.title = entry.english;
   button.addEventListener("click", () => void playWord(entry));
   item.append(button);
