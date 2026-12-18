@@ -1,10 +1,13 @@
 # Quack Translator
 
-Quack Translator is an experimental web page that turns Ducki Pona, the MicroDuck ducks’ tone language, into English. It knows the 120 words of the duck language table.
+Quack Translator is an experimental web page that turns Ducki Pona, the MicroDuck ducks’ tone language, into English, and simple English back into Ducki Pona. It knows the 120 words of the duck language table.
 
 - **Listen** for the ducks’ tone words, or open a recording. It hears the 107 words that have note patterns; 8 of these patterns have been taught to the ducks so far.
 - **Read a duck’s line**: type or paste written words (`mi wile e telo.`) or note codes with `|` between words (`0s 1s | 0l 3s 0l 3s`). While listening or reading a recording, heard words are written into this box too, one heard line per line (an unmatched quack as “quack”).
-- Each line gets a word-by-word **English caption**, with every word’s meaning below it. It is not a full translation.
+- Each line gets a rough **English sentence**, built on the page from a small grammar (who does what, “not”, questions, places, “want to”, “can”), plus the word-by-word caption and every word’s meaning below it. It is a rough reading, not a full translation.
+- **English to Ducki Pona**: type a short, simple English sentence to get a duck line, with what that line reads back as. Ducki Pona has 120 words, so many English words become a nearby word (dog and cat are both “animal”), English words it has no word for stay in [brackets] and are listed, and tense is kept only as “before” or “later”. **Read it as a duck’s line** puts the result into the box above.
+
+Everything runs on the page itself: no server, no AI model and no account.
 
 Each word says whether the ducks were taught it (40 words so far). Unmatched notes or words show as unknown; the page never guesses.
 

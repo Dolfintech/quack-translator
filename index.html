@@ -66,6 +66,7 @@
     .read .actions { margin-top: .5rem; }
     .read p { font-size: .875rem; margin-top: .35rem; }
     .caption { margin: .45rem 0 .1rem; font: 700 1.2rem/1.35 Georgia, serif; overflow-wrap: anywhere; }
+    .read .result { font: 700 1.2rem/1.35 Georgia, serif; margin-top: .6rem; overflow-wrap: anywhere; }
     .caption small { display: block; font: .8rem/1.3 system-ui, sans-serif; color: var(--dim); }
     .tag { display: block; font-size: .8rem; color: var(--dim); }
     .practice details { margin-top: .7rem; }
@@ -80,7 +81,7 @@
 <main>
   <header>
     <h1>Quack Translator</h1>
-    <p class="muted">Ducki Pona to English · 120 words · Experimental · Tested with simulated recordings</p>
+    <p class="muted">Ducki Pona to English and back · 120 words · Experimental · Tested with simulated recordings</p>
   </header>
   <section class="listen" aria-label="Listen to quacks">
     <div class="actions">
@@ -96,11 +97,25 @@
     <textarea id="duck-text" autocomplete="off" autocapitalize="none" spellcheck="false"
       placeholder="mi wile e telo.   or   0s 1s | 0l 3s 0l 3s"></textarea>
     <div class="actions"><button type="button" id="translate">Translate to English</button></div>
-    <p class="muted">Type or paste Ducki Pona words, or note codes with “|” between words (notes without “|” read as one word when they match one). Heard quacks are written here too as they are heard (an unmatched quack as “quack”). Captions are word by word, not a full translation.</p>
+    <p class="muted">Type or paste Ducki Pona words, or note codes with “|” between words (notes without “|” read as one word when they match one). Heard quacks are written here too as they are heard (an unmatched quack as “quack”). Each line gets a rough English sentence and the meaning of each word.</p>
+  </section>
+  <section class="read" aria-label="English to Ducki Pona">
+    <label for="english-text">English to Ducki Pona</label>
+    <textarea id="english-text" autocomplete="off" placeholder="I want water."></textarea>
+    <div class="actions">
+      <button type="button" id="to-ducki">Translate to Ducki Pona</button>
+      <button type="button" id="use-ducki" disabled>Read it as a duck’s line</button>
+    </div>
+    <div id="ducki-result" aria-live="polite" hidden>
+      <p class="result" id="ducki-line"></p>
+      <p class="muted" id="ducki-back"></p>
+      <p class="muted" id="ducki-missing"></p>
+    </div>
+    <p class="muted">Short, simple sentences work best. Ducki Pona has 120 words, so many English words become a nearby word (dog and cat are both “animal”), and words it has none for stay in [brackets]. Tense is only kept as “before” or “later”. “Reads back as” shows what the duck line means.</p>
   </section>
   <section aria-labelledby="heard-title">
     <div class="section-title"><h2 id="heard-title">Captions</h2><button type="button" id="clear" disabled>Clear</button></div>
-    <p id="empty" class="muted">Heard quacks and read lines appear here with an English caption. Unmatched notes or words show as unknown.</p>
+    <p id="empty" class="muted">Heard quacks and read lines appear here as a rough English sentence, with each word’s meaning below. Unmatched notes or words show as unknown.</p>
     <ol id="history" aria-label="Lines, newest first" aria-live="polite"></ol>
   </section>
   <section class="practice" aria-labelledby="practice-title">
@@ -439,6 +454,723 @@ const QUACK = (() => {
   return {Decoder, practiceWave, readText, captionLine, dictionary: DICTIONARY};
 })();
 </script>
+<script id="english">
+"use strict";
+// Rough English sentences for Ducki Pona lines, and Ducki Pona for simple English.
+// Built on this page alone from a small grammar and the 120-word table: no server, no AI model.
+const ENGLISH = (() => {
+  const WORDS = new Map(QUACK.dictionary.words.map(entry => [entry.word, entry]));
+  // word class|noun|verb|adjective|verb with an object (when it differs)
+  // Class: n noun, v verb, a adjective, p preposition, x grammar word with its own rule.
+  const FORMS = Object.fromEntries(`
+a x|||
+akesi n|reptile||reptile
+alasa v|hunt|hunt|hunting
+ala x|nothing||no
+ale a|everything||all
+anpa a|bottom|bow|low|defeat
+ante a|difference|change|different
+anu x|||
+awen v|stay|stay|staying|keep
+e x|||
+en x|||
+esun n|market|trade|market
+ijo n|thing||thing
+ike a|badness||bad|hurt
+ilo n|tool||tool
+insa n|inside||inner
+jaki a|dirt||dirty|dirty
+jan n|person||human
+jelo a|yellow||yellow
+jo v|possession|have
+kala n|fish|swim|fish
+kalama n|sound|make noise|noisy|play
+kama v|arrival|come|coming|bring
+kasi n|plant|grow|plant
+ken v|ability|can|possible|allow
+kepeken p|use|use||use
+kili n|fruit||fruit
+kiwen n|stone||hard
+ko n|paste||soft
+kon n|air|breathe|airy
+kule n|color||colorful|paint
+kulupu n|group|gather|group
+kute v|ear|listen|listening|hear
+la x|||
+lape v|sleep|sleep|sleeping
+laso a|blue||blue
+lawa n|head|lead|main|lead
+len n|clothes|dress|covered|cover
+lete a|cold|cool|cold|cool
+li x|||
+lili a|smallness|shrink|small
+linja n|string||long
+lipu n|page||flat
+loje a|red||red
+lon p|existence|exist|real
+luka n|hand|touch||touch
+lukin v|eye|look|visual|see
+lupa n|hole
+ma n|land||outdoor
+mama n|parent||parent|care for
+mani n|money||rich
+meli n|woman||female
+mi x|||
+mije n|man||male
+moku v|food|eat|food
+moli v|death|die|dead|kill
+monsi n|back||back
+mu n|animal sound
+mun n|moon||moon
+musi a|game|play|fun
+mute a|quantity||many
+nanpa n|number||number
+nasa a|oddity||odd
+nasin n|way
+nena n|hill||bumpy
+ni x|||
+nimi n|name|||name
+noka n|foot|walk|foot
+o x|||
+olin v|love|love|loved
+ona x|||
+open v|start|start|open|open
+pakala v|damage|break|broken
+pali v|work|work|working|make
+palisa n|stick||long
+pan n|bread
+pana v|gift|give
+pi x|||
+pilin v|feeling|feel|emotional
+pimeja a|darkness||dark|darken
+pini v|end|end|finished|finish
+pipi n|bug
+poka n|side||nearby
+poki n|box
+pona a|goodness||good|fix
+pu n|official book
+sama p|sameness||same
+seli n|heat|burn|hot|heat
+selo n|skin||outer
+seme x|||
+sewi n|top||high|lift
+sijelo n|body||physical
+sike n|circle|circle|round
+sin a|newness||new|renew
+sina x|||
+sinpin n|front||front
+sitelen n|picture|draw|written|write
+sona v|knowledge|know|wise
+soweli n|animal||animal
+suli a|size|grow|big|enlarge
+suno n|sun|shine|bright
+supa n|table||flat
+suwi a|sweetness||sweet
+taso x|||only
+tan p|reason|come||
+tawa p|movement|go|moving|move
+telo n|water||wet|water
+tenpo n|time
+toki v|language|talk|talking|say
+tomo n|house|build|indoor|build
+tu x|two||two
+unpa v|sex|have sex|sexual|have sex with
+uta n|mouth||oral|kiss
+utala v|fight|fight|fighting
+walo a|whiteness||white
+wan x|one||one
+waso n|bird||bird
+wawa a|strength||strong|strengthen
+weka a|absence||away|remove
+wile v|desire|want|wanted
+`.trim().split("\n").map(row => {
+    const [word, rest] = row.split(/ (.*)/s);
+    const [c, n = "", v = "", a = "", t = ""] = rest.split("|");
+    return [word, {c, n, v, a, t}];
+  }));
+
+  const PRONOUN = {
+    mi: {s: "I", o: "me", p: "my", many: "we", manyO: "us", manyP: "our", person: "1"},
+    sina: {s: "you", o: "you", p: "your", many: "you all", manyO: "you all", manyP: "your", person: "2"},
+    ona: {s: "they", o: "them", p: "their", many: "they", manyO: "them", manyP: "their", person: "pl"},
+  };
+  const QUANTITY = {wan: "one", tu: "two", mute: "many", ale: "all", ala: "no"};
+  const PREPOSITION = {lon: "at", tawa: "to", tan: "from", kepeken: "with", sama: "like"};
+  const PREVERB = {wile: "want to", ken: "can", alasa: "try to", lukin: "try to", sona: "know how to",
+    kama: "come to", awen: "keep ~ing", open: "start ~ing", pini: "stop ~ing"};
+  const ADVERB = {pona: "well", ike: "badly", mute: "a lot", lili: "a little", suli: "a lot", sin: "again",
+    wawa: "strongly", ale: "completely", taso: "only"};
+  const INTENSIFIER = {mute: "very", suli: "very", wawa: "very", lili: "a little"};
+  const TIME = {"tenpo ni": "now", "tenpo pini": "before", "tenpo kama": "later", "tenpo suno ni": "today",
+    "tenpo suno pini": "yesterday", "tenpo suno kama": "tomorrow"};
+  const MASS = new Set(["water", "money", "food", "air", "heat", "bread", "paste", "dirt", "knowledge", "clothes",
+    "sound", "time", "love", "sex", "darkness", "goodness", "badness", "strength", "work"]);
+  const BE = {"1": "am", "2": "are", pl: "are", "3": "is"};
+
+  const isName = word => /^[A-Z]/.test(word);
+  const classOf = word => (word === "?" || isName(word)) ? "n" : FORMS[word]?.c ?? "n";
+  function formOf(word, slot) {
+    if (word === "?") return "[?]";
+    if (isName(word)) return word;
+    const forms = FORMS[word];
+    const fallback = WORDS.get(word)?.caption || word;
+    if (!forms) return fallback;
+    return forms[slot] || forms.n || forms.a || forms.v || fallback;
+  }
+  function split(tokens, word) {
+    const parts = [[]];
+    for (const token of tokens) token === word ? parts.push([]) : parts.at(-1).push(token);
+    return parts;
+  }
+  function onFirst(phrase, change) {
+    const [first, ...rest] = phrase.split(" ");
+    return [change(first), ...rest].join(" ");
+  }
+  function plural(noun) {
+    const irregular = {person: "people", man: "men", woman: "women", foot: "feet", fish: "fish"};
+    const words = noun.split(" ");
+    const last = words.pop();
+    const out = irregular[last] ?? (/(s|sh|ch|x|z)$/.test(last) ? `${last}es`
+      : /[^aeiou]y$/.test(last) ? `${last.slice(0, -1)}ies` : `${last}s`);
+    return [...words, out].join(" ");
+  }
+  const third = verb => onFirst(verb, first => ({have: "has", be: "is", do: "does", go: "goes", can: "can"})[first]
+    ?? (/(s|sh|ch|x|z|o)$/.test(first) ? `${first}es` : /[^aeiou]y$/.test(first) ? `${first.slice(0, -1)}ies` : `${first}s`));
+  const gerund = verb => onFirst(verb, first => /ie$/.test(first) ? `${first.slice(0, -2)}ying`
+    : ["swim", "stop", "sit", "run", "get"].includes(first) ? `${first}${first.at(-1)}ing`
+    : /[^e]e$/.test(first) ? `${first.slice(0, -1)}ing` : `${first}ing`);
+
+  function conjugate(verb, person, negative) {
+    if (person === "should") return `should ${negative ? "not " : ""}${verb}`;
+    const base = !person || person === "base";
+    if (verb === "can") return negative ? "cannot" : "can";
+    if (verb === "be") return base ? (negative ? "don't be" : "be") : `${BE[person]}${negative ? " not" : ""}`;
+    if (negative) return `${!base && person === "3" ? "doesn't" : "don't"} ${verb}`;
+    return base || person !== "3" ? verb : third(verb);
+  }
+
+  // A Ducki Pona noun phrase in English, with the person it takes ("1", "2", "3" or "pl").
+  function nounPhrase(tokens, role) {
+    const groups = split(tokens, "en").filter(part => part.length);
+    if (groups.length > 1) return {text: groups.map(part => nounPhrase(part, role).text).join(" and "), person: "pl"};
+    if (!tokens.length) return {text: "", person: "3"};
+    const [main, ...piGroups] = split(tokens, "pi");
+    const ofs = piGroups.filter(part => part.length).map(part => `of ${nounPhrase(part, "o").text}`);
+    const [head, ...mods] = main;
+    if (head === undefined) return {text: ofs.join(" "), person: "3"};
+    const names = mods.filter(isName);
+    if (names.length) return {text: [names.join(" "), ...ofs].join(" "), person: "3"};
+    const pronoun = PRONOUN[head];
+    if (pronoun) {
+      const many = mods.includes("mute");
+      const object = role === "o" || role === "pred";
+      const text = many ? (object ? pronoun.manyO : pronoun.many) : object ? pronoun.o : pronoun.s;
+      return {text: [text, ...ofs].join(" "), person: many ? "pl" : pronoun.person};
+    }
+    if (head === "ni") return {text: ["this", ...ofs].join(" "), person: "3"};
+    if (head === "seme") return {text: "what", person: "3"};
+    if (head === "jan" && mods.length === 1 && mods[0] === "seme") return {text: "who", person: "3"};
+    let determiner = "";
+    let quantity = "";
+    const adjectives = [];
+    for (const mod of mods) {
+      if (PRONOUN[mod]) determiner = PRONOUN[mod].p;
+      else if (mod === "ni") determiner = "this";
+      else if (mod === "seme") determiner = "which";
+      else if (mod in QUANTITY) quantity = QUANTITY[mod];
+      else adjectives.push(formOf(mod, "a"));
+    }
+    let noun = formOf(head, "n");
+    const mass = MASS.has(noun);
+    const many = ["two", "many", "all"].includes(quantity);
+    if (many && !mass) noun = plural(noun);
+    if (many && determiner === "this") determiner = "these";
+    if (quantity === "many" && mass) quantity = "a lot of";
+    adjectives.reverse();
+    // Ducki Pona has no "the" or "a"; add one the way English needs it.
+    if (!determiner && !quantity && !mass && !isName(head) && head !== "?") {
+      if (role === "pred") determiner = /^[aeiou]/.test(adjectives[0] ?? noun) ? "an" : "a";
+      else if (role === "s" || role === "o") determiner = "the";
+    }
+    const text = [determiner, quantity, ...adjectives.filter(word => word !== noun), noun, ...ofs].filter(Boolean).join(" ");
+    return {text, person: many && !mass ? "pl" : "3"};
+  }
+
+  function placeText(word, rest) {
+    if (rest.length === 1 && rest[0] === "seme") return {lon: "where", tan: "why", tawa: "where to"}[word] ?? `${PREPOSITION[word]} what`;
+    return `${PREPOSITION[word]} ${nounPhrase(rest, "o").text}`;
+  }
+
+  function prepositionPhrases(tokens) {
+    // After a preverb ("wile tawa ma") the preposition is the main verb, not a place phrase.
+    const first = PREVERB[tokens[0]] ? 2 : 1;
+    const start = tokens.findIndex((word, i) => i >= first && word in PREPOSITION && i < tokens.length - 1);
+    if (start < 0) return [tokens, []];
+    const groups = [];
+    for (const word of tokens.slice(start)) {
+      if (word in PREPOSITION && (!groups.length || groups.at(-1).length > 1)) groups.push([word]);
+      else groups.at(-1).push(word);
+    }
+    return [tokens.slice(0, start), groups.map(([word, ...rest]) => placeText(word, rest))];
+  }
+
+  function adverbs(tokens) {
+    return tokens.map(word => ADVERB[word] ?? formOf(word, "a"));
+  }
+
+  // One predicate (the part after li) in English, conjugated for the subject's person.
+  function predicate(tokens, person) {
+    let negative = false;
+    const [verbPart, ...objectParts] = split(tokens, "e");
+    let trailing = [];
+    if (objectParts.length) [objectParts[objectParts.length - 1], trailing] = prepositionPhrases(objectParts.at(-1));
+    let [phrase, places] = prepositionPhrases(verbPart);
+    places = [...places, ...trailing];
+    phrase = phrase.filter(word => word === "ala" ? (negative = true, false) : true);
+    if (!phrase.length) return "";
+    let [head, ...rest] = phrase;
+    // An unknown word where the verb goes stays unknown; nothing is guessed for it.
+    if (head === "?") return ["[?]", ...(negative ? ["not"] : []), nounPhrase(rest, "o").text, ...places].filter(Boolean).join(" ");
+    const objects = objectParts.filter(part => part.length).map(part => nounPhrase(part, "o").text);
+    let modal = "";
+    if (PREVERB[head] && rest.length && (objects.length || classOf(rest[0]) === "v" || (rest[0] in PREPOSITION && rest.length > 1))) {
+      modal = PREVERB[head];
+      [head, ...rest] = rest;
+    }
+    let verb;
+    const after = [];
+    if (!objects.length && head in PREPOSITION) {
+      const place = rest.length ? placeText(head, rest) : "";
+      [verb, after[0]] = {lon: ["be", place || "here"], tawa: ["go", place],
+        tan: ["come", place], sama: ["be", place || "the same"],
+        kepeken: ["use", place.replace(/^with /, "")]}[head];
+    } else if (objects.length) {
+      const forms = FORMS[head] ?? {};
+      verb = forms.t || forms.v;
+      if (verb) after.push(objects.join(" and "), ...adverbs(rest));
+      else {
+        verb = "make";
+        after.push(objects.join(" and "), formOf(head, "a"), ...adverbs(rest));
+      }
+    } else if (classOf(head) === "v" || modal) {
+      verb = formOf(head, "v");
+      // Duck lines often drop "e": a noun right after a verb reads as its object.
+      if (rest.length && ["n", "x"].includes(classOf(rest[0])) && !(rest[0] in QUANTITY)) {
+        verb = FORMS[head]?.t || verb;
+        after.push(nounPhrase(rest, "o").text);
+      } else after.push(...(head === "pilin" ? rest.map(word => formOf(word, "a")) : adverbs(rest)));
+    } else if (classOf(head) === "a") {
+      verb = "be";
+      const strength = rest.filter(word => word in INTENSIFIER).map(word => INTENSIFIER[word]);
+      const others = rest.filter(word => !(word in INTENSIFIER)).map(word => formOf(word, "a"));
+      after.push([...strength, formOf(head, "a")].join(" "), ...others.map(word => `and ${word}`));
+    } else {
+      verb = "be";
+      after.push(nounPhrase(phrase, "pred").text);
+    }
+    let words;
+    if (modal.endsWith(" ~ing")) words = `${conjugate(modal.slice(0, -5), person, negative)} ${gerund(verb)}`;
+    else if (modal) words = `${conjugate(modal, person, negative)} ${verb}`;
+    else words = conjugate(verb, person, negative);
+    return [words, ...after, ...places].filter(Boolean).join(" ");
+  }
+
+  function clause(tokens) {
+    const o = tokens.indexOf("o");
+    if (o >= 0) {
+      const before = tokens.slice(0, o);
+      const after = tokens.slice(o + 1);
+      if (!after.length) return {text: `hey ${nounPhrase(before, "line").text}`, mark: "!"};
+      const person = before.length ? "should" : "base";
+      const action = split(after, "li").filter(part => part.length).map(part => predicate(part, person)).join(" and ");
+      return before.length ? {text: `${nounPhrase(before, "s").text} ${action}`} : {text: action, mark: "!"};
+    }
+    let subject;
+    let predicates;
+    const li = tokens.indexOf("li");
+    if (li > 0) [subject, predicates] = [tokens.slice(0, li), split(tokens.slice(li + 1), "li")];
+    else if (["mi", "sina"].includes(tokens[0]) && tokens.length > 1) [subject, predicates] = [[tokens[0]], split(tokens.slice(1), "li")];
+    else if (tokens.includes("e")) [subject, predicates] = [null, [tokens]];
+    else if (tokens.length === 1 && tokens[0] === "toki") return {text: "hello"};
+    else if (tokens.length === 1 && classOf(tokens[0]) === "a") return {text: formOf(tokens[0], "a")};
+    else return {text: nounPhrase(tokens, "line").text};
+    predicates = predicates.filter(part => part.length);
+    const who = subject ? nounPhrase(subject, "s") : {text: "", person: null};
+    const actions = predicates.map(part => predicate(part, who.person)).filter(Boolean);
+    return {text: [who.text, actions.join(" and ")].filter(Boolean).join(" ")};
+  }
+
+  function context(tokens) {
+    const key = tokens.join(" ");
+    if (TIME[key]) return TIME[key];
+    if (tokens.includes("li") || tokens.includes("e") || (["mi", "sina"].includes(tokens[0]) && tokens.length > 1)) {
+      return `if ${clause(tokens).text}`;
+    }
+    return `${tokens[0] === "tenpo" ? "at" : "about"} ${nounPhrase(tokens, "o").text}`;
+  }
+
+  // One rough English sentence for a heard or typed line, or null when the line has no words.
+  function sentence(words) {
+    try {
+      let tokens = words.map(entry => entry.word ?? "?");
+      let mark = ".";
+      if (tokens.includes("a")) {
+        mark = "!";
+        tokens = tokens.filter(word => word !== "a");
+        if (!tokens.length) return "Ah!";
+      }
+      if (tokens.at(-1) === "seme" && tokens.at(-2) === "anu") {
+        tokens = tokens.slice(0, -2);
+        mark = "?";
+      }
+      if (tokens.includes("seme")) mark = "?";
+      // Grammar words alone carry no sentence; a single word reads as its own caption.
+      if (tokens.every(word => ["e", "li", "la", "pi", "o", "en", "anu"].includes(word))) return null;
+      if (tokens.length === 1 && WORDS.get(tokens[0])?.caption) {
+        const caption = WORDS.get(tokens[0]).caption;
+        return caption.charAt(0).toUpperCase() + caption.slice(1) + mark;
+      }
+      let lead = "";
+      if (tokens[0] === "taso" && tokens.length > 1) {
+        lead = "but ";
+        tokens = tokens.slice(1);
+      }
+      const parts = split(tokens, "la").filter(part => part.length);
+      if (!parts.length) return null;
+      const body = clause(parts.pop());
+      if (body.mark && mark === ".") mark = body.mark;
+      const text = lead + [...parts.map(part => `${context(part)},`), body.text].filter(Boolean).join(" ");
+      if (!text.trim()) return null;
+      return text.charAt(0).toUpperCase() + text.slice(1) + mark;
+    } catch {
+      return null;
+    }
+  }
+
+  // ---- Simple English to Ducki Pona ----
+  const REVERSE = new Map();
+  const ROLE = {n: "n", v: "v", a: "a"};
+  function learn(english, tp, role) {
+    for (const word of english.toLowerCase().split(/[,;]/).map(part => part.trim())) {
+      if (!word || word.includes(" ")) continue;
+      const known = REVERSE.get(word) ?? [];
+      if (!known.some(option => option.role === role)) known.push({tp, role});
+      REVERSE.set(word, known);
+    }
+  }
+  for (const [tp, forms] of Object.entries(FORMS)) {
+    if (forms.c === "x") continue;
+    learn(forms.n, tp, "n");
+    learn(forms.v, tp, "v");
+    learn(forms.a, tp, "a");
+  }
+  for (const [tp, forms] of Object.entries(FORMS)) if (forms.c !== "x") learn(forms.t, tp, "v");
+  for (const entry of QUACK.dictionary.words) {
+    const role = ROLE[FORMS[entry.word]?.c];
+    if (role) learn(entry.english, entry.word, role);
+  }
+  for (const [english, tp, role] of [
+    ["friend", "jan pona", "n"], ["dog", "soweli", "n"], ["cat", "soweli", "n"], ["duck", "waso", "n"],
+    ["drink", "moku", "v"], ["home", "tomo", "n"], ["child", "jan lili", "n"], ["kid", "jan lili", "n"],
+    ["baby", "jan lili", "n"], ["girl", "meli lili", "n"], ["boy", "mije lili", "n"], ["mother", "mama meli", "n"],
+    ["father", "mama mije", "n"], ["mom", "mama meli", "n"], ["dad", "mama mije", "n"], ["tree", "kasi suli", "n"],
+    ["flower", "kasi kule", "n"], ["sky", "sewi", "n"], ["car", "tomo tawa", "n"], ["day", "tenpo suno", "n"],
+    ["night", "tenpo pimeja", "n"], ["happy", "pilin pona", "a"], ["sad", "pilin ike", "a"], ["one", "wan", "a"],
+    ["two", "tu", "a"], ["well", "pona", "a"], ["again", "sin", "a"], ["only", "taso", "a"], ["lot", "mute", "a"],
+    ["much", "mute", "a"], ["everything", "ale", "n"], ["nothing", "ala", "n"], ["hello", "toki", "n"],
+    ["hi", "toki", "n"], ["like", "olin", "v"], ["see", "lukin", "v"], ["hear", "kute", "v"], ["need", "wile", "v"],
+    ["wash", "telo", "v"], ["play", "musi", "v"], ["make", "pali", "v"], ["thing", "ijo", "n"], ["word", "nimi", "n"],
+  ]) {
+    const known = (REVERSE.get(english) ?? []).filter(option => option.role !== role);
+    REVERSE.set(english, [{tp, role}, ...known]);
+  }
+  const IRREGULAR = {people: "person", men: "man", women: "woman", feet: "foot", children: "child", ate: "eat",
+    eaten: "eat", saw: "see", seen: "see", went: "go", gone: "go", came: "come", had: "have", has: "have",
+    gave: "give", given: "give", knew: "know", known: "know", made: "make", said: "say", spoke: "speak",
+    slept: "sleep", felt: "feel", heard: "hear", broke: "break", fought: "fight", drank: "drink", drew: "draw",
+    wrote: "write", built: "build", brought: "bring", grew: "grow", swam: "swim", kept: "keep", ran: "go"};
+  const PAST = new Set(Object.keys(IRREGULAR).filter(word => !["people", "men", "women", "feet", "children", "has"].includes(word)));
+
+  function lookup(word) {
+    if (REVERSE.has(word)) return {options: REVERSE.get(word), past: false};
+    if (IRREGULAR[word]) return {options: REVERSE.get(IRREGULAR[word]) ?? null, past: PAST.has(word)};
+    for (const [end, add] of [["ies", "y"], ["es", ""], ["s", ""], ["ied", "y"], ["ed", ""], ["ed", "e"], ["ing", ""], ["ing", "e"]]) {
+      if (!word.endsWith(end) || word.length <= end.length + 1) continue;
+      for (const stem of [word.slice(0, -end.length) + add, word.slice(0, -end.length - 1)]) {
+        if (REVERSE.has(stem)) return {options: REVERSE.get(stem), past: end === "ed" || end === "ied"};
+      }
+    }
+    return {options: null, past: false};
+  }
+
+  const ENGLISH_PRONOUN = {i: ["mi", "s"], me: ["mi", "o"], my: ["mi", "p"], mine: ["mi", "p"], myself: ["mi", "o"],
+    we: ["mi mute", "s"], us: ["mi mute", "o"], our: ["mi mute", "p"], you: ["sina", "s"], your: ["sina", "p"],
+    yourself: ["sina", "o"], he: ["ona", "s"], she: ["ona", "s"], it: ["ona", "s"], they: ["ona", "s"], him: ["ona", "o"],
+    her: ["ona", "o"], them: ["ona", "o"], his: ["ona", "p"], its: ["ona", "p"], their: ["ona", "p"]};
+  const SKIP = new Set(["a", "an", "the", "do", "does", "did", "please", "just", "some", "any"]);
+  const BE_WORDS = new Set(["am", "is", "are", "was", "were", "be", "been", "being"]);
+  const ENGLISH_PREPOSITION = {in: "lon", at: "lon", on: "lon", inside: "lon", into: "tawa", toward: "tawa",
+    towards: "tawa", from: "tan", with: "kepeken", using: "kepeken"};
+  const WHEN = {now: "tenpo ni", today: "tenpo suno ni", yesterday: "tenpo suno pini", tomorrow: "tenpo suno kama"};
+
+  function englishWords(text) {
+    return (text.toLowerCase().replace(/[’‘]/g, "'")
+      .replace(/\bwon't\b/g, "will not").replace(/\bcan't\b|\bcannot\b/g, "can not").replace(/n't\b/g, " not")
+      .replace(/'m\b/g, " am").replace(/'re\b/g, " are").replace(/\b(it|he|she|that|what|who|there|where)'s\b/g, "$1 is")
+      .replace(/'ll\b/g, " will").replace(/'ve\b/g, " have").replace(/'d\b/g, " would").replace(/'s\b/g, "")
+      .match(/[a-z]+/g) ?? []);
+  }
+
+  function classify(word) {
+    if (ENGLISH_PRONOUN[word]) {
+      const [tp, use] = ENGLISH_PRONOUN[word];
+      return {kind: "pron", tp, use, word};
+    }
+    if (BE_WORDS.has(word)) return {kind: "be", past: word === "was" || word === "were", word};
+    if (word === "not" || word === "never") return {kind: "not", word};
+    if (word === "no") return {kind: "no", word};
+    if (SKIP.has(word)) return null;
+    if (word in WHEN) return {kind: "when", tp: WHEN[word], word};
+    if (["will", "would", "shall"].includes(word)) return {kind: "will", word};
+    if (["can", "could", "may", "might"].includes(word)) return {kind: "pre", tp: "ken", word};
+    if (["should", "must"].includes(word)) return {kind: "should", word};
+    if (["very", "really", "so", "too"].includes(word)) return {kind: "very", word};
+    if (["this", "that", "these", "those"].includes(word)) return {kind: "det", tp: "ni", word};
+    if (["what", "which", "who", "where", "why", "how"].includes(word)) return {kind: "wh", word};
+    if (["and", "or", "but", "to", "of", "like", "about"].includes(word)) return {kind: word, word};
+    if (word in ENGLISH_PREPOSITION) return {kind: "prep", tp: ENGLISH_PREPOSITION[word], word};
+    const {options, past} = lookup(word);
+    if (!options) return {kind: "word", options: [{tp: `[${word}]`, role: "n"}], unknown: true, word};
+    return {kind: "word", options, past, word};
+  }
+  const has = (item, role) => item?.kind === "word" && item.options.some(option => option.role === role);
+  const tpFor = (item, role) => (item.options.find(option => option.role === role) ?? item.options[0]).tp;
+  const nounish = item => item && (item.kind === "pron" || (item.kind === "word" && (has(item, "n") || item.unknown)));
+
+  // Gather an English noun phrase from items[at]: [items used, next index].
+  function gatherNoun(items, at) {
+    const taken = [];
+    let i = at;
+    for (; i < items.length; i++) {
+      const item = items[i];
+      const last = taken.at(-1);
+      if (["pron", "det", "very", "no"].includes(item.kind) || (item.kind === "wh" && item.word === "which")) {
+        if (item.kind === "pron" && nounish(last)) break;
+        taken.push(item);
+        continue;
+      }
+      if (item.kind === "of" && taken.length && nounish(items[i + 1]) ) {
+        taken.push(item);
+        continue;
+      }
+      if (item.kind !== "word") break;
+      const onlyVerb = has(item, "v") && !has(item, "n") && !has(item, "a") && !item.unknown;
+      if (onlyVerb) break;
+      if (has(item, "v") && last && (last.kind === "pron" || (has(last, "n") && !has(last, "a")))) break;
+      taken.push(item);
+    }
+    return [taken, i];
+  }
+
+  function nounToDuck(items) {
+    const ofAt = items.findIndex(item => item.kind === "of");
+    if (ofAt > 0) {
+      const of = nounToDuck(items.slice(ofAt + 1));
+      return `${nounToDuck(items.slice(0, ofAt))} ${of.includes(" ") ? `pi ${of}` : of}`;
+    }
+    let head = -1;
+    for (let i = items.length - 1; i >= 0 && head < 0; i--) if (nounish(items[i]) && items[i].use !== "p") head = i;
+    if (head < 0) head = items.length - 1;
+    if (head < 0) return "";
+    const item = items[head];
+    const headWord = item.kind === "pron" ? item.tp : item.kind === "det" ? "ni" : item.kind === "word" ? tpFor(item, "n") : "ijo";
+    const describe = [];
+    const end = [];
+    let negative = false;
+    for (const [i, mod] of items.entries()) {
+      if (i === head) continue;
+      if (mod.kind === "pron") end.push(mod.tp);
+      else if (mod.kind === "det") end.unshift("ni");
+      else if (mod.kind === "wh") end.unshift("seme");
+      else if (mod.kind === "no") negative = true;
+      else if (mod.kind === "very") describe.push("very");
+      else if (mod.kind === "word") describe.push(tpFor(mod, "a"));
+    }
+    // English puts describing words first; Ducki Pona after the noun, nearest first. "very" follows its word.
+    const after = [];
+    for (let i = describe.length - 1; i >= 0; i--) {
+      if (describe[i] === "very") continue;
+      after.push(describe[i]);
+      if (describe[i - 1] === "very") after.push("mute");
+    }
+    return [headWord, ...after, ...(negative ? ["ala"] : []), ...end].join(" ");
+  }
+
+  function sentenceToDuck(text, asking) {
+    const unknown = [];
+    let items = englishWords(text).map(classify).filter(Boolean);
+    let greeting = "";
+    if (["hello", "hi"].includes(items[0]?.word)) {
+      greeting = "toki!";
+      items.shift();
+      if (!items.length) return {line: greeting, unknown};
+    }
+    for (const item of items) if (item.unknown) unknown.push(item.word);
+    let when = "";
+    let question = asking;
+    let wh = null;
+    const later = items.some(item => item.kind === "will");
+    items = items.filter(item => {
+      if (item.kind === "when") when = item.tp;
+      return !["when", "will"].includes(item.kind);
+    });
+    if (items[0]?.kind === "wh" && items[0].word !== "which") {
+      wh = items.shift().word;
+      question = true;
+    }
+    // Questions put the verb first ("are you", "can you"): move it after the subject.
+    if (["be", "pre", "should"].includes(items[0]?.kind) && nounish(items[1])) {
+      const [front] = items.splice(0, 1);
+      const [, end] = gatherNoun(items, 0);
+      items.splice(end, 0, front);
+      question = true;
+    }
+    const past = items.some(item => item.past);
+    let subject = "";
+    let i = 0;
+    if (wh === "who" && items[0]?.kind === "word" && has(items[0], "v")) subject = "jan seme";
+    else if (wh === "what" && items[0]?.kind === "word" && has(items[0], "v")) subject = "seme";
+    else {
+      let [taken, next] = gatherNoun(items, 0);
+      const parts = taken.length ? [nounToDuck(taken)] : [];
+      while (parts.length && items[next]?.kind === "and" && (nounish(items[next + 1]) || items[next + 1]?.kind === "det")) {
+        [taken, next] = gatherNoun(items, next + 1);
+        parts.push(nounToDuck(taken));
+      }
+      subject = parts.join(" en ");
+      i = next;
+    }
+    const predicates = [];
+    let mood = "";
+    while (i < items.length) {
+      let negative = false;
+      let be = false;
+      const preverbs = [];
+      let verb = "";
+      const objects = [];
+      const places = [];
+      const manner = [];
+      for (; i < items.length; i++) {
+        const item = items[i];
+        if (item.kind === "be") be = true;
+        else if (item.kind === "not" || item.kind === "no") negative = true;
+        else if (item.kind === "pre") preverbs.push(item.tp);
+        else if (item.kind === "should") mood = "o";
+        else if (item.kind === "to" && preverbs.length) continue;
+        else if (item.kind === "word" && has(item, "v") && items[i + 1]?.kind === "to" &&
+          ["wile", "lukin", "open", "awen", "pini", "sona"].includes(tpFor(item, "v"))) {
+          preverbs.push(tpFor(item, "v") === "lukin" ? "lukin" : tpFor(item, "v"));
+          i++;
+        } else if (item.kind === "word" && /ing$/.test(items[i + 1]?.word ?? "") && ["open", "awen", "pini"].includes(tpFor(item, "v"))) {
+          preverbs.push(tpFor(item, "v"));
+        } else break;
+      }
+      const item = items[i];
+      if (be && !preverbs.length) {
+        // "is good", "is a bird", "is at home"
+        if (item?.kind === "prep" || item?.kind === "like") {
+          i = place(items, i, places);
+          verb = places.shift();
+        } else {
+          const [taken, next] = gatherNoun(items, i);
+          verb = taken.length ? nounToDuck(taken) : wh === "where" ? "lon seme" : wh === "who" ? "jan seme" : wh === "what" ? "seme" : "lon";
+          if (taken.length === 0 && wh) wh = null;
+          i = next;
+        }
+      } else if (item?.kind === "word" || item?.kind === "like") {
+        verb = item.kind === "like" ? "olin" : has(item, "v") ? tpFor(item, "v") : tpFor(item, "a");
+        i++;
+      } else if (item?.kind === "prep") {
+        i = place(items, i, places);
+        verb = places.shift();
+      } else if (preverbs.length) {
+        verb = preverbs.pop();
+      }
+      if (!verb) break;
+      // Words that describe the action ("well", "again", "a lot") follow the verb.
+      const describesAction = at => items[at]?.kind === "word" && has(items[at], "a") && !has(items[at], "n") && !has(items[at], "v")
+        && !nounish(items[at + 1]) && !has(items[at + 1], "a");
+      while (describesAction(i)) manner.push(tpFor(items[i++], "a"));
+      // "give me water": the person comes second in Ducki Pona, as "tawa mi".
+      if (items[i]?.kind === "pron" && items[i].use === "o" && (nounish(items[i + 1]) || items[i + 1]?.kind === "det")) {
+        places.push(`tawa ${items[i].tp}`);
+        i++;
+      }
+      for (;;) {
+        if (items[i]?.kind === "and" && !nounish(items[i + 1]) && items[i + 1]?.kind !== "det") break;
+        if (items[i]?.kind === "and" && objects.length) i++;
+        const [taken, next] = gatherNoun(items, i);
+        if (!taken.length) break;
+        objects.push(nounToDuck(taken));
+        i = next;
+        while (describesAction(i)) manner.push(tpFor(items[i++], "a"));
+        if (items[i]?.kind !== "and") break;
+      }
+      while (["prep", "like", "about", "to"].includes(items[i]?.kind)) i = place(items, i, places);
+      if (wh === "what" && !objects.length && !be) objects.push("seme");
+      else if (wh === "where") places.push("lon seme");
+      else if (wh === "why") places.push("tan seme");
+      else if (wh === "how") places.push("kepeken nasin seme");
+      else if (wh === "who" && !objects.length && subject !== "jan seme" && !be) objects.push("jan seme");
+      wh = null;
+      // "go to the house" and "go home" are "tawa tomo".
+      if (verb === "tawa" && places[0]?.startsWith("tawa ")) verb = places.shift();
+      else if (verb === "tawa" && objects.length) verb = `tawa ${objects.splice(0).join(" ")}`;
+      const head = [...preverbs, verb];
+      if (negative) {
+        if (be && !preverbs.length) head.push("ala");
+        else head.splice(1, 0, "ala");
+      }
+      predicates.push([head.join(" "), ...manner, ...objects.map(object => `e ${object}`), ...places].join(" "));
+      if (items[i]?.kind === "and" || items[i]?.kind === "but") i++;
+      else if (i < items.length) i++;
+    }
+    let line;
+    if (!predicates.length) line = greeting && subject ? `${subject} o` : subject;
+    else if (!subject) line = `o ${predicates.join(" li ")}`;
+    else if (mood === "o") line = `${subject} o ${predicates.join(" li ")}`;
+    else line = `${subject}${["mi", "sina"].includes(subject) ? " " : " li "}${predicates.join(" li ")}`;
+    if (!line) return {line: greeting, unknown};
+    const time = when || (later ? "tenpo kama" : past ? "tenpo pini" : "");
+    if (time) line = `${time} la ${line}`;
+    if (question && !line.split(" ").includes("seme")) line += " anu seme";
+    line += question ? "?" : ".";
+    return {line: greeting ? `${greeting} ${line}` : line, unknown};
+  }
+
+  function place(items, i, places) {
+    const item = items[i];
+    const tp = item.kind === "like" ? "sama" : item.kind === "about" ? "lon" : item.kind === "to" ? "tawa" : item.tp;
+    const [taken, next] = gatherNoun(items, i + 1);
+    places.push(taken.length ? `${tp} ${nounToDuck(taken)}` : tp);
+    return next;
+  }
+
+  // Simple English to Ducki Pona: one line per sentence, plus the English words it has no word for.
+  function toDucki(text) {
+    const lines = [];
+    const unknown = [];
+    for (const match of text.matchAll(/[^.!?\n]+[.!?]*/g)) {
+      const result = sentenceToDuck(match[0], match[0].includes("?"));
+      if (result.line) lines.push(result.line);
+      unknown.push(...result.unknown);
+    }
+    return {text: lines.join("\n"), unknown: [...new Set(unknown)]};
+  }
+
+  return {sentence, toDucki, forms: FORMS};
+})();
+</script>
 <script id="interface">
 "use strict";
 
@@ -451,6 +1183,8 @@ const empty = document.querySelector("#empty");
 const historyList = document.querySelector("#history");
 const voiceSelect = document.querySelector("#voice");
 const duckText = document.querySelector("#duck-text");
+const englishText = document.querySelector("#english-text");
+const useDucki = document.querySelector("#use-ducki");
 const AudioEngine = globalThis.AudioContext || globalThis.webkitAudioContext;
 const audioSession = navigator.audioSession;
 const canListen = isSecureContext && navigator.mediaDevices?.getUserMedia && AudioEngine;
@@ -535,7 +1269,11 @@ function addWord(target, entry) {
   const small = document.createElement("small");
   small.textContent = `${target.source === "typed" ? "Read" : `Heard${speakers.length ? ` · ${speakers.join(", ")}` : ""}`} · ` +
     words.map(heard => heard.word ?? "?").join(" ");
-  target.caption.replaceChildren(QUACK.captionLine(words) || "No known word", small);
+  const wordByWord = document.createElement("small");
+  const caption = QUACK.captionLine(words);
+  wordByWord.textContent = `Word by word: ${caption || "no known word"}`;
+  // The sentence is rebuilt as each heard word arrives.
+  target.caption.replaceChildren(ENGLISH.sentence(words) ?? (caption || "No known word"), wordByWord, small);
   empty.hidden = true;
   clear.disabled = false;
 }
@@ -569,6 +1307,23 @@ function translateTyped() {
     for (const entry of words) addWord(target, entry);
   }
   line = undefined;
+}
+
+function translateEnglish() {
+  const {text, unknown} = ENGLISH.toDucki(englishText.value);
+  document.querySelector("#ducki-result").hidden = false;
+  document.querySelector("#ducki-line").textContent = text || "Type an English sentence first.";
+  document.querySelector("#ducki-back").textContent = text ? `Reads back as: ${QUACK.readText(text)
+    .map(words => ENGLISH.sentence(words) ?? QUACK.captionLine(words)).join(" ")}` : "";
+  document.querySelector("#ducki-missing").textContent = unknown.length
+    ? `No Ducki Pona word on this page for: ${unknown.join(", ")}.` : "";
+  useDucki.disabled = !text;
+  useDucki.ducki = text;
+}
+
+function useDuckiLine() {
+  duckText.value = useDucki.ducki;
+  translateTyped();
 }
 
 function refreshControls() {
@@ -777,6 +1532,8 @@ for (const entry of playable) {
 document.querySelector("#practice-more-title").textContent =
   `More words (${playable.filter(entry => entry.sound !== "taught").length}, sounds from the V1 word table)`;
 document.querySelector("#translate").addEventListener("click", translateTyped);
+document.querySelector("#to-ducki").addEventListener("click", translateEnglish);
+useDucki.addEventListener("click", useDuckiLine);
 listen.addEventListener("click", () => void toggleMicrophone());
 clear.addEventListener("click", clearHistory);
 fileInput.addEventListener("change", () => {
