@@ -96,7 +96,7 @@
     <textarea id="duck-text" autocomplete="off" autocapitalize="none" spellcheck="false"
       placeholder="mi wile e telo.   or   0s 1s | 0l 3s 0l 3s"></textarea>
     <div class="actions"><button type="button" id="translate">Translate to English</button></div>
-    <p class="muted">Type or paste Ducki Pona words, or note codes with “|” between words (notes without “|” read as one word when they match one). Captions are word by word, not a full translation.</p>
+    <p class="muted">Type or paste Ducki Pona words, or note codes with “|” between words (notes without “|” read as one word when they match one). Heard quacks are written here too as they are heard (an unmatched quack as “quack”). Captions are word by word, not a full translation.</p>
   </section>
   <section aria-labelledby="heard-title">
     <div class="section-title"><h2 id="heard-title">Captions</h2><button type="button" id="clear" disabled>Clear</button></div>
@@ -540,9 +540,21 @@ function addWord(target, entry) {
   clear.disabled = false;
 }
 
+// Heard words also go into the "Read a duck's line" box, one heard line per text line,
+// so they can be read, edited or translated there. An unmatched quack is written "quack".
+function appendHeard(text, heard, newLine) {
+  const word = heard.word ?? "quack";
+  if (!text.trim()) return word;
+  if (newLine) return `${text.replace(/\s+$/, "")}\n${word}`;
+  return /\s$/.test(text) ? `${text}${word}` : `${text} ${word}`;
+}
+
 function showWord(heard) {
-  if (!line || heard.newLine || line.source !== "heard") startLine("heard");
+  const newLine = !line || heard.newLine || line.source !== "heard";
+  if (newLine) startLine("heard");
   addWord(line, heard);
+  duckText.value = appendHeard(duckText.value, heard, newLine);
+  duckText.scrollTop = duckText.scrollHeight;
 }
 
 function translateTyped() {
