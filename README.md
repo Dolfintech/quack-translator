@@ -1,11 +1,12 @@
 # Quack Translator
 
-Quack Translator is an experimental web page that turns Ducki Pona, the MicroDuck ducks’ tone language, into English, and simple English back into Ducki Pona. It knows the 120 words of the duck language table.
+Quack Translator is an experimental web page that reads Ducki Pona, the MicroDuck ducks’ tone language, and shows rough English translations. It knows the 120 words of the duck language table.
 
-- **Listen** for the ducks’ tone words, or open a recording. It hears the 107 words that have note patterns; 8 of these patterns have been taught to the ducks so far.
-- **Read a duck’s line**: type or paste written words (`mi wile e telo.`) or note codes with `|` between words (`0s 1s | 0l 3s 0l 3s`). While listening or reading a recording, heard words are written into this box too, one heard line per line (an unmatched quack as “quack”).
-- Each line gets a rough **English sentence**, built on the page from a small grammar (who does what, “not”, questions, places, “want to”, “can”), plus the word-by-word caption and every word’s meaning below it. It is a rough reading, not a full translation.
-- **English to Ducki Pona**: type a short, simple English sentence to get a duck line, with what that line reads back as. Ducki Pona has 120 words, so many English words become a nearby word (dog and cat are both “animal”), English words it has no word for stay in [brackets] and are listed, and tense is kept only as “before” or “later”. **Read it as a duck’s line** puts the result into the box above.
+- **Listen** for the ducks’ tone words or choose a recording. The page hears the 107 words with note patterns. The microphone stops after 10 minutes without a recognised Ducki Pona word.
+- Heard lines appear in the read-out box with the duck’s name. If both ducks speak on one line, both names appear in the order heard, for example `Cream, Lavender:`. The page shows `A duck:` when it cannot tell which duck spoke.
+- The button cycles through **English**, **Toki Pona**, and **both**, with English below Toki Pona. The box starts in English. Captions give the word-by-word reading.
+- Type or paste Ducki Pona words or note codes with `|` between words, then press Return or leave the text box. The page strips a leading duck label before reading the words and shows it with the line. Clear empties the read-out box and Captions.
+- The English-to-Ducki Pona box has been removed.
 
 Everything runs on the page itself: no server, no AI model and no account.
 

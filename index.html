@@ -59,6 +59,9 @@
     #practice-status { font-size: .875rem; margin-top: .3rem; }
     #empty { margin-top: .55rem; }
     .read { margin: 0 0 1.55rem; }
+    #duck-lines { list-style: none; max-height: 15rem; overflow-y: auto; overflow-wrap: anywhere;
+      margin: 0 0 .75rem; padding: .55rem .7rem; border: 1px solid var(--rule); border-radius: .7rem; background: #fff; }
+    #duck-lines li + li { border-top: 1px solid var(--rule); margin-top: .35rem; padding-top: .35rem; }
     .read label { display: block; font-weight: 700; margin-bottom: .35rem; }
     .read textarea { width: 100%; min-height: 4.5rem; font: inherit; padding: .55rem .7rem; border: 1px solid var(--rule);
       border-radius: .7rem; background: #fff; color: inherit; resize: vertical; }
@@ -66,7 +69,6 @@
     .read .actions { margin-top: .5rem; }
     .read p { font-size: .875rem; margin-top: .35rem; }
     .caption { margin: .45rem 0 .1rem; font: 700 1.2rem/1.35 Georgia, serif; overflow-wrap: anywhere; }
-    .read .result { font: 700 1.2rem/1.35 Georgia, serif; margin-top: .6rem; overflow-wrap: anywhere; }
     .caption small { display: block; font: .8rem/1.3 system-ui, sans-serif; color: var(--dim); }
     .tag { display: block; font-size: .8rem; color: var(--dim); }
     .practice details { margin-top: .7rem; }
@@ -81,7 +83,7 @@
 <main>
   <header>
     <h1>Quack Translator</h1>
-    <p class="muted">Ducki Pona to English and back · 120 words · Experimental · Tested with simulated recordings</p>
+    <p class="muted">Ducki Pona to English · 120 words · Experimental · Tested with simulated recordings</p>
   </header>
   <section class="listen" aria-label="Listen to quacks">
     <div class="actions">
@@ -93,25 +95,13 @@
   </section>
   <p class="privacy muted">Audio and text stay on this device and are never saved by the page.</p>
   <section class="read" aria-label="Read a duck's line">
-    <label for="duck-text">Read a duck’s line</label>
+    <ol id="duck-lines" aria-label="Duck lines, oldest first" aria-live="polite"></ol>
+    <label for="duck-text">Type or paste a duck’s line</label>
     <textarea id="duck-text" autocomplete="off" autocapitalize="none" spellcheck="false"
-      placeholder="mi wile e telo.   or   0s 1s | 0l 3s 0l 3s"></textarea>
+      placeholder="For example, mi wile e telo"></textarea>
     <div class="actions"><button type="button" id="translate">Translate to English</button></div>
-    <p class="muted">Type or paste Ducki Pona words, or note codes with “|” between words (notes without “|” read as one word when they match one). Heard quacks are written here too as they are heard (an unmatched quack as “quack”). Each line gets a rough English sentence and the meaning of each word.</p>
-  </section>
-  <section class="read" aria-label="English to Ducki Pona">
-    <label for="english-text">English to Ducki Pona</label>
-    <textarea id="english-text" autocomplete="off" placeholder="I want water."></textarea>
-    <div class="actions">
-      <button type="button" id="to-ducki">Translate to Ducki Pona</button>
-      <button type="button" id="use-ducki" disabled>Read it as a duck’s line</button>
-    </div>
-    <div id="ducki-result" aria-live="polite" hidden>
-      <p class="result" id="ducki-line"></p>
-      <p class="muted" id="ducki-back"></p>
-      <p class="muted" id="ducki-missing"></p>
-    </div>
-    <p class="muted">Short, simple sentences work best. Ducki Pona has 120 words, so many English words become a nearby word (dog and cat are both “animal”), and words it has none for stay in [brackets]. Tense is only kept as “before” or “later”. “Reads back as” shows what the duck line means.</p>
+    <p class="muted">Tap to switch: English · Toki Pona · both</p>
+    <p class="muted">Heard lines appear above as the ducks speak. To add your own line, type Ducki Pona or note codes with “|” between words, then press Return or leave the box.</p>
   </section>
   <section aria-labelledby="heard-title">
     <div class="section-title"><h2 id="heard-title">Captions</h2><button type="button" id="clear" disabled>Clear</button></div>
@@ -1171,6 +1161,79 @@ wile v|desire|want|wanted
   return {sentence, toDucki, forms: FORMS};
 })();
 </script>
+<script id="views">
+"use strict";
+
+const VIEWS = (() => {
+  const VIEW_ORDER = ["english", "toki", "both"];
+  const NEXT_VIEW = {english: "toki", toki: "both", both: "english"};
+  const BUTTON_TEXT = {english: "Translate to English", toki: "Translate to Toki Pona", both: "English and Toki Pona"};
+  const QUIET_LIMIT_MS = 10 * 60 * 1000;
+
+  function labelFor(line) {
+    if (line.source === "typed") return line.label;
+    const speakers = new Set(line.words.map(entry => entry.speaker).filter(Boolean));
+    return speakers.size ? `${[...speakers].join(", ")}:` : "A duck:";
+  }
+
+  function tokiText(line) {
+    return line.words.map(entry => entry.word ?? entry.typed ?? "quack").join(" ");
+  }
+
+  function englishText(line) {
+    return ENGLISH.sentence(line.words) || QUACK.captionLine(line.words) || tokiText(line);
+  }
+
+  function draw(line, view) {
+    const label = labelFor(line);
+    const text = view === "english" ? englishText(line) : tokiText(line);
+    const rows = [label ? `${label} ${text}` : text];
+    if (view === "both") rows.push(englishText(line));
+    if (line.open) rows[rows.length - 1] += " …";
+    return rows;
+  }
+
+  function addHeard(lines, heard) {
+    let line = lines.at(-1);
+    if (heard.newLine || !line?.open || line.source !== "heard") {
+      closeOpen(lines);
+      line = {source: "heard", words: [], open: true, label: ""};
+      lines.push(line);
+    }
+    line.words.push(heard);
+    return line;
+  }
+
+  function closeOpen(lines) {
+    for (const line of lines) {
+      if (line.open) line.open = false;
+    }
+  }
+
+  function readTyped(text) {
+    return text.split(/\r\n?|\n/).flatMap(row => {
+      const prefix = row.match(/^\s*(Cream\s*,\s*Lavender|Lavender\s*,\s*Cream|Cream|Lavender|A duck)\s*:\s*/);
+      const label = prefix ? `${prefix[1].replace(/\s*,\s*/, ", ")}:` : "";
+      return QUACK.readText(row.slice(prefix?.[0].length ?? 0))
+        .map(words => ({source: "typed", words, open: false, label}));
+    });
+  }
+
+  function addTyped(lines, text) {
+    closeOpen(lines);
+    const typed = readTyped(text);
+    for (const line of typed) lines.push(line);
+    return typed;
+  }
+
+  function quietExpired(startedAt, lastWordAt, now) {
+    return now - (lastWordAt ?? startedAt) >= QUIET_LIMIT_MS;
+  }
+
+  return {labelFor, tokiText, englishText, draw, addHeard, closeOpen, readTyped, addTyped,
+    VIEW_ORDER, NEXT_VIEW, BUTTON_TEXT, QUIET_LIMIT_MS, quietExpired};
+})();
+</script>
 <script id="interface">
 "use strict";
 
@@ -1183,11 +1246,14 @@ const empty = document.querySelector("#empty");
 const historyList = document.querySelector("#history");
 const voiceSelect = document.querySelector("#voice");
 const duckText = document.querySelector("#duck-text");
-const englishText = document.querySelector("#english-text");
-const useDucki = document.querySelector("#use-ducki");
+const duckLines = document.querySelector("#duck-lines");
+const translate = document.querySelector("#translate");
 const AudioEngine = globalThis.AudioContext || globalThis.webkitAudioContext;
 const audioSession = navigator.audioSession;
 const canListen = isSecureContext && navigator.mediaDevices?.getUserMedia && AudioEngine;
+const QUIET_CHECK_MS = 15000;
+const lines = [];
+let view = "english";
 let line;
 let microphone;
 let importing = false;
@@ -1196,6 +1262,9 @@ let playerContext;
 
 function clearHistory() {
   historyList.replaceChildren();
+  lines.length = 0;
+  duckLines.replaceChildren();
+  duckText.value = "";
   line = undefined;
   empty.hidden = false;
   clear.disabled = true;
@@ -1278,8 +1347,7 @@ function addWord(target, entry) {
   clear.disabled = false;
 }
 
-// Heard words also go into the "Read a duck's line" box, one heard line per text line,
-// so they can be read, edited or translated there. An unmatched quack is written "quack".
+// The existing decoder test uses appendHeard directly to check its original text format.
 function appendHeard(text, heard, newLine) {
   const word = heard.word ?? "quack";
   if (!text.trim()) return word;
@@ -1291,39 +1359,55 @@ function showWord(heard) {
   const newLine = !line || heard.newLine || line.source !== "heard";
   if (newLine) startLine("heard");
   addWord(line, heard);
-  duckText.value = appendHeard(duckText.value, heard, newLine);
-  duckText.scrollTop = duckText.scrollHeight;
+
+  const previous = lines.at(-1);
+  const wasOpen = previous?.open;
+  const current = VIEWS.addHeard(lines, heard);
+  if (wasOpen && current !== previous) drawLine(lines.length - 2);
+  drawLine(lines.length - 1);
+  duckLines.scrollTop = duckLines.scrollHeight;
+}
+
+function drawLine(index) {
+  let item = duckLines.children[index];
+  if (!item) {
+    item = document.createElement("li");
+    duckLines.append(item);
+  }
+  const rows = VIEWS.draw(lines[index], view).map(text => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    return row;
+  });
+  item.replaceChildren(...rows);
+}
+
+function redrawLines() {
+  lines.forEach((_, index) => drawLine(index));
+}
+
+function closeReadout() {
+  VIEWS.closeOpen(lines);
+  redrawLines();
+}
+
+function cycleView() {
+  view = VIEWS.NEXT_VIEW[view];
+  translate.textContent = VIEWS.BUTTON_TEXT[view];
+  redrawLines();
 }
 
 function translateTyped() {
-  const lines = QUACK.readText(duckText.value);
-  if (!lines.length) {
-    status.textContent = "Type or paste a duck’s line first.";
-    return;
-  }
+  if (!duckText.value.trim()) return;
+  const typed = VIEWS.addTyped(lines, duckText.value);
+  redrawLines();
   // Newest lines go on top; add a pasted block bottom-up so it still reads top to bottom.
-  for (const words of lines.reverse()) {
+  for (const {words} of typed.reverse()) {
     const target = startLine("typed");
     for (const entry of words) addWord(target, entry);
   }
+  duckText.value = "";
   line = undefined;
-}
-
-function translateEnglish() {
-  const {text, unknown} = ENGLISH.toDucki(englishText.value);
-  document.querySelector("#ducki-result").hidden = false;
-  document.querySelector("#ducki-line").textContent = text || "Type an English sentence first.";
-  document.querySelector("#ducki-back").textContent = text ? `Reads back as: ${QUACK.readText(text)
-    .map(words => ENGLISH.sentence(words) ?? QUACK.captionLine(words)).join(" ")}` : "";
-  document.querySelector("#ducki-missing").textContent = unknown.length
-    ? `No Ducki Pona word on this page for: ${unknown.join(", ")}.` : "";
-  useDucki.disabled = !text;
-  useDucki.ducki = text;
-}
-
-function useDuckiLine() {
-  duckText.value = useDucki.ducki;
-  translateTyped();
 }
 
 function refreshControls() {
@@ -1335,6 +1419,7 @@ function refreshControls() {
 function stopMicrophone(session, flush) {
   if (microphone !== session) return;
   microphone = undefined;
+  if (session.quiet !== undefined) clearInterval(session.quiet);
   if (session.processor) session.processor.onaudioprocess = null;
   session.source?.disconnect();
   session.processor?.disconnect();
@@ -1342,6 +1427,7 @@ function stopMicrophone(session, flush) {
   void session.context.close().catch(() => {});
   if (audioSession) audioSession.type = playback ? "playback" : "auto";
   if (flush) session.decoder?.finish();
+  closeReadout();
   refreshControls();
 }
 
@@ -1358,6 +1444,7 @@ async function toggleMicrophone() {
     if (audioSession) audioSession.type = "play-and-record";
     refreshControls();
     line = undefined;
+    closeReadout();
     status.textContent = "Waiting for microphone permission…";
     const resumed = session.context.resume().then(() => null, error => error);
     const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1,
@@ -1370,7 +1457,10 @@ async function toggleMicrophone() {
     const error = await resumed;
     if (microphone !== session) return;
     if (error) throw error;
-    session.decoder = new QUACK.Decoder(session.context.sampleRate, showWord);
+    session.decoder = new QUACK.Decoder(session.context.sampleRate, heard => {
+      if (heard.word !== null) session.lastWordAt = performance.now();
+      showWord(heard);
+    });
     session.source = session.context.createMediaStreamSource(stream);
     // ScriptProcessor uses only inline code and is supported by Safari. Its
     // output is silent, so the microphone audio is never played back.
@@ -1387,6 +1477,13 @@ async function toggleMicrophone() {
       status.textContent = "The microphone stopped. You can start again or choose a recording.";
     });
     status.textContent = "Listening for quacks…";
+    session.startedAt = performance.now();
+    session.quiet = setInterval(() => {
+      if (microphone === session && VIEWS.quietExpired(session.startedAt, session.lastWordAt, performance.now())) {
+        stopMicrophone(session, true);
+        status.textContent = `Listening stopped after ${VIEWS.QUIET_LIMIT_MS / 60000} minutes without Ducki Pona.`;
+      }
+    }, QUIET_CHECK_MS);
   } catch (error) {
     if (session && microphone !== session) return;
     if (session) stopMicrophone(session, false);
@@ -1400,6 +1497,7 @@ async function decodeFile(file) {
   importing = true;
   refreshControls();
   status.textContent = "Reading the recording…";
+  closeReadout();
   try {
     context = new AudioEngine();
     const buffer = await context.decodeAudioData(await file.arrayBuffer());
@@ -1420,6 +1518,7 @@ async function decodeFile(file) {
   } catch {
     status.textContent = "Couldn’t read this audio. Try a shorter recording or a Safari-supported file such as WAV or M4A.";
   } finally {
+    closeReadout();
     if (context) void context.close().catch(() => {});
     importing = false;
     refreshControls();
@@ -1531,9 +1630,14 @@ for (const entry of playable) {
 }
 document.querySelector("#practice-more-title").textContent =
   `More words (${playable.filter(entry => entry.sound !== "taught").length}, sounds from the V1 word table)`;
-document.querySelector("#translate").addEventListener("click", translateTyped);
-document.querySelector("#to-ducki").addEventListener("click", translateEnglish);
-useDucki.addEventListener("click", useDuckiLine);
+translate.addEventListener("click", cycleView);
+duckText.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    translateTyped();
+  }
+});
+duckText.addEventListener("change", translateTyped);
 listen.addEventListener("click", () => void toggleMicrophone());
 clear.addEventListener("click", clearHistory);
 fileInput.addEventListener("change", () => {
