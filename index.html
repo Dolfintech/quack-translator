@@ -1260,6 +1260,30 @@ let importing = false;
 let playback;
 let playerContext;
 
+// Number 43's band-pass keeps the ducks' note range (450 to 3200 Hz) for steady noise.
+const BAND_STAGES = [["hp", 450], ["hp", 450], ["lp", 3200], ["lp", 3200]];
+function makeBandFilter(rate) {
+  const stages = BAND_STAGES.map(([kind, f0]) => {
+    const w = 2 * Math.PI * f0 / rate, c = Math.cos(w), alpha = Math.sin(w) / (2 * Math.SQRT1_2);
+    const b = kind === "hp" ? [(1 + c) / 2, -(1 + c), (1 + c) / 2] : [(1 - c) / 2, 1 - c, (1 - c) / 2];
+    const a0 = 1 + alpha, a1 = -2 * c, a2 = 1 - alpha;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    return x => {
+      const y = new Float32Array(x.length);
+      for (let i = 0; i < x.length; i++) {
+        const v = (b[0] * x[i] + b[1] * x1 + b[2] * x2 - a1 * y1 - a2 * y2) / a0;
+        x2 = x1;
+        x1 = x[i];
+        y2 = y1;
+        y1 = v;
+        y[i] = v;
+      }
+      return y;
+    };
+  });
+  return block => stages.reduce((samples, stage) => stage(samples), block);
+}
+
 function clearHistory() {
   historyList.replaceChildren();
   lines.length = 0;
@@ -1457,6 +1481,7 @@ async function toggleMicrophone() {
     const error = await resumed;
     if (microphone !== session) return;
     if (error) throw error;
+    session.filter = makeBandFilter(session.context.sampleRate);
     session.decoder = new QUACK.Decoder(session.context.sampleRate, heard => {
       if (heard.word !== null) session.lastWordAt = performance.now();
       showWord(heard);
@@ -1467,7 +1492,7 @@ async function toggleMicrophone() {
     session.processor = session.context.createScriptProcessor(4096, 1, 1);
     session.processor.onaudioprocess = ({inputBuffer, outputBuffer}) => {
       outputBuffer.getChannelData(0).fill(0);
-      session.decoder.push([inputBuffer.getChannelData(0)]);
+      session.decoder.push([session.filter(inputBuffer.getChannelData(0))]);
     };
     session.source.connect(session.processor);
     session.processor.connect(session.context.destination);
@@ -1502,6 +1527,7 @@ async function decodeFile(file) {
     context = new AudioEngine();
     const buffer = await context.decodeAudioData(await file.arrayBuffer());
     const channels = Array.from({length: buffer.numberOfChannels}, (_, index) => buffer.getChannelData(index));
+    const filters = channels.map(() => makeBandFilter(buffer.sampleRate));
     line = undefined;
     let count = 0;
     const decoder = new QUACK.Decoder(buffer.sampleRate, word => {
@@ -1510,7 +1536,7 @@ async function decodeFile(file) {
     });
     const chunk = Math.round(buffer.sampleRate / 2);
     for (let i = 0; i < buffer.length; i += chunk) {
-      decoder.push(channels.map(channel => channel.subarray(i, i + chunk)));
+      decoder.push(channels.map((channel, index) => filters[index](channel.subarray(i, i + chunk))));
       if (i + chunk < buffer.length) await new Promise(resolve => setTimeout(resolve, 0));
     }
     decoder.finish();
